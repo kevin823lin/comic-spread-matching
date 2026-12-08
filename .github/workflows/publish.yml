@@ -44,6 +44,31 @@ jobs:
           PY
           git fetch --no-tags origin "refs/heads/$DEFAULT_BRANCH"
           git merge-base --is-ancestor HEAD FETCH_HEAD
+      - name: Prepare README links for PyPI
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+          from urllib.parse import urlsplit
+
+          base = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/blob/{os.environ['RELEASE_TAG']}/"
+          readme = Path('README.md')
+
+          def versioned_link(match):
+              target = match.group(1)
+              url = urlsplit(target)
+              if url.scheme or url.netloc or not url.path:
+                  return match.group(0)
+              if not Path(url.path).is_file():
+                  raise SystemExit(f'README link target not found: {target}')
+              return f']({base}{target})'
+
+          readme.write_text(re.sub(r'\]\(([^)\s]+)\)', versioned_link,
+                                   readme.read_text(encoding='utf-8')), encoding='utf-8')
+          PY
       - name: Build and check distributions
         run: |
           python -m pip install build twine
@@ -59,6 +84,7 @@ jobs:
           from pathlib import Path
 
           project = tomllib.loads(Path('pyproject.toml').read_text())['project']
+          description = Path(project['readme']).read_text(encoding='utf-8').strip()
           wheels = list(Path('dist').glob('*.whl'))
           sdists = list(Path('dist').glob('*.tar.gz'))
           if len(wheels) != 1 or len(sdists) != 1:
@@ -72,11 +98,13 @@ jobs:
                   raise SystemExit('Missing sdist metadata')
               sdist_metadata = metadata_file.read()
           for content in (wheel_metadata, sdist_metadata):
-              metadata = email.parser.BytesParser().parsebytes(content)
+              metadata = email.parser.Parser().parsestr(content.decode('utf-8'))
               for key in ('Name', 'Version', 'Requires-Python', 'License-Expression'):
                   field = {'Name': 'name', 'Version': 'version', 'Requires-Python': 'requires-python', 'License-Expression': 'license'}[key]
                   if metadata[key] != project[field]:
                       raise SystemExit(f'Distribution {key} does not match pyproject.toml')
+              if metadata.get_payload().replace('\r\n', '\n').strip() != description:
+                  raise SystemExit('Distribution description does not match prepared README')
           PY
       - name: Install and test the built wheel
         run: |

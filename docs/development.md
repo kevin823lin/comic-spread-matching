@@ -82,6 +82,8 @@ Scope attribution to the adapted functions, rather than labeling the independent
 
 The tag must match `project.version` in `pyproject.toml`, and its commit must be in the repository's default-branch history. The workflow runs the test matrix, builds and checks the distributions, and tests the built wheel before handing those same files to the publishing job.
 
+Before building, the publishing workflow converts relative README links to GitHub URLs under the release tag. Each PyPI release therefore links to its matching documentation. The repository README keeps relative links.
+
 Configure a GitHub environment named `pypi`. In PyPI's Trusted Publisher form, use:
 
 | Field | Value |
