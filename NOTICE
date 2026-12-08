@@ -1,0 +1,18 @@
+comic-spread-matching
+
+Project-owned code is licensed under the MIT License; see LICENSE.
+
+The RGB edge sampling and matching implementation in features.py and matching.py
+is adapted from Mihon Desktop contributors' SharedSpreadMatching.kt:
+https://github.com/AltairCardinal/mihon-desktop/blob/3d7652e30698508aa0c17798104037708d879b02/domain/src/commonMain/kotlin/mihon/domain/reader/SharedSpreadMatching.kt
+Revision: 3d7652e30698508aa0c17798104037708d879b02
+Licensed under Apache License 2.0; see third_party/Apache-2.0.txt.
+
+Modifications include Python/Pillow sampling, source-pixel orientation,
+and 16-bit grayscale handling.
+The strip-correlation and outer-edge-profile detectors and chapter pairing
+policies are project-owned contributions by kevin823lin, licensed under MIT.
+
+This file records the origins and modifications of the adapted implementation.
+The distribution includes MIT project code and Apache-2.0-derived portions;
+the package metadata reflects both licenses.

@@ -1,0 +1,109 @@
+name: Publish to PyPI
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  build:
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Check release tag and default branch ancestry
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          import tomllib
+          from pathlib import Path
+
+          version = tomllib.loads(Path('pyproject.toml').read_text())['project']['version']
+          if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
+              raise SystemExit('Releases require a stable X.Y.Z version')
+          if os.environ['RELEASE_TAG'] != 'v' + version:
+              raise SystemExit('Tag must equal v + pyproject.toml version')
+          PY
+          git fetch --no-tags origin "refs/heads/$DEFAULT_BRANCH"
+          git merge-base --is-ancestor HEAD FETCH_HEAD
+      - name: Build and check distributions
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+      - name: Check distribution metadata
+        run: |
+          python - <<'PY'
+          import email.parser
+          import tarfile
+          import tomllib
+          import zipfile
+          from pathlib import Path
+
+          project = tomllib.loads(Path('pyproject.toml').read_text())['project']
+          wheels = list(Path('dist').glob('*.whl'))
+          sdists = list(Path('dist').glob('*.tar.gz'))
+          if len(wheels) != 1 or len(sdists) != 1:
+              raise SystemExit('Expected exactly one wheel and one sdist')
+          with zipfile.ZipFile(wheels[0]) as archive:
+              metadata_name, = [name for name in archive.namelist() if name.endswith('.dist-info/METADATA')]
+              wheel_metadata = archive.read(metadata_name)
+          with tarfile.open(sdists[0]) as archive:
+              metadata_file = archive.extractfile(sdists[0].name.removesuffix('.tar.gz') + '/PKG-INFO')
+              if metadata_file is None:
+                  raise SystemExit('Missing sdist metadata')
+              sdist_metadata = metadata_file.read()
+          for content in (wheel_metadata, sdist_metadata):
+              metadata = email.parser.BytesParser().parsebytes(content)
+              for key in ('Name', 'Version', 'Requires-Python', 'License-Expression'):
+                  field = {'Name': 'name', 'Version': 'version', 'Requires-Python': 'requires-python', 'License-Expression': 'license'}[key]
+                  if metadata[key] != project[field]:
+                      raise SystemExit(f'Distribution {key} does not match pyproject.toml')
+          PY
+      - name: Install and test the built wheel
+        run: |
+          python -m pip install dist/*.whl
+          python -m pip check
+          python -B -m unittest discover -s tests -v
+      - uses: actions/upload-artifact@v7
+        with:
+          name: distributions
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/comic-spread-matching
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: distributions
+          path: dist/
+      - name: Publish distributions to PyPI
+        uses: pypa/gh-action-pypi-publish@v1.14.3

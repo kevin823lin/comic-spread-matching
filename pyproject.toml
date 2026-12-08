@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "comic-spread-matching"
+version = "0.1.0"
+description = "Detect comic double-page spreads using image edges and infer chapter-level page pairing."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT AND Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "third_party/Apache-2.0.txt"]
+authors = [{name = "kevin823lin"}]
+dependencies = ["Pillow>=11.3.0"]
+
+[project.optional-dependencies]
+dev = ["mypy==1.19.1"]
+
+[project.urls]
+Repository = "https://github.com/kevin823lin/comic-spread-matching"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+comic_spread_matching = ["py.typed"]
+
+[tool.mypy]
+files = ["src/comic_spread_matching", "tests/typing_api.py"]
+check_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_any_generics = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+strict_equality = true
+
+[[tool.mypy.overrides]]
+module = "typing_api"
+disallow_untyped_defs = true
+disallow_untyped_calls = true
+warn_return_any = true
+disallow_any_expr = true

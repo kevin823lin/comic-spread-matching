@@ -1,0 +1,4 @@
+include README_zh.md
+recursive-include docs *.md
+include benchmarks/profile_analysis.py
+include tests/typing_api.py
