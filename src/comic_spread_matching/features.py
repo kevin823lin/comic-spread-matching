@@ -31,8 +31,6 @@ def _open_image(source: ImageInput) -> Iterator[Image.Image]:
     else:
         raise TypeError('Expected an image path, encoded bytes, or Pillow image')
     try:
-        if getattr(image, 'n_frames', 1) != 1:
-            raise ValueError('Only single-frame images are supported')
         if image.width < 1 or image.height < 1:
             raise ValueError('Image dimensions must be positive')
         yield image

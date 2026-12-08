@@ -1,5 +1,8 @@
+from io import BytesIO
+from pathlib import Path
 import itertools
 import json
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -104,6 +107,26 @@ class AnalysisTests(unittest.TestCase):
             self.assertEqual([image.tobytes() for image in images], before)
             for image in images:
                 image.close()
+
+    def test_multiframe_portrait_and_wide_match_static_first_frames(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for index, size in enumerate(((20, 50), (50, 20))):
+                with self.subTest(size=size), Image.new('RGB', size, 'black') as first, Image.new('RGB', size, 'white') as second:
+                    stream = BytesIO()
+                    first.save(stream, format='GIF', save_all=True, append_images=[second])
+                    data = stream.getvalue()
+                    with Image.open(BytesIO(data)) as decoded:
+                        self.assertEqual(decoded.n_frames, 2)
+                    path = Path(directory) / f'{index}.gif'
+                    path.write_bytes(data)
+                    for pages in ([path], [path, data]):
+                        for exhaustive in (False, True):
+                            result = analyze_chapter(pages, exhaustive=exhaustive)
+                            self.assertEqual(result, analyze_chapter([first] * len(pages), exhaustive=exhaustive))
+                            if size[0] >= size[1]:
+                                self.assertEqual(result.wide_images, tuple(range(len(pages))))
+                                self.assertEqual(result.get_pairing().reason, 'wide_image')
+                                self.assertTrue(all(group.mode.value == 'native' for group in result.get_pairing().groups))
 
     def test_header_preflight_precedes_all_decodes_and_features_are_reused(self):
         events = []

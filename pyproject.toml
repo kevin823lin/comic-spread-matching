@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "comic-spread-matching"
-version = "0.1.0"
+version = "0.1.1"
 description = "Detect comic double-page spreads using image edges and infer chapter-level page pairing."
 readme = "README.md"
 requires-python = ">=3.11"

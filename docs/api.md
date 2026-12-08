@@ -13,7 +13,9 @@ Import public functions and types from `comic_spread_matching`. Python 3.11 or l
 
 Inputs are already in reading order. The caller supplies chapter boundaries and sorting; all returned page indices are zero-based. `earlier` and `later` describe reading order, rather than physical left/right position.
 
-Images use source pixel orientation, without EXIF rotation. Only single-frame images are accepted. `bytes` means encoded image content, not a path or raw pixels.
+Images use source pixel orientation, without EXIF rotation. `bytes` means encoded image content, not a path or raw pixels.
+
+Each input represents one page. For multi-frame images, paths and encoded bytes use frame 0 as opened by Pillow. A caller-owned Pillow image uses its currently selected frame; its frame position is preserved.
 
 Source files and caller-owned image pixels remain unchanged. The library closes images it opens and temporary images it creates, but does not close caller-owned Pillow images. It retains Pillow's decoding safety settings.
 

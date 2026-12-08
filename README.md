@@ -6,6 +6,8 @@ A lightweight Python library for detecting comic double-page spreads using image
 
 Requires Python 3.11+. Pillow is installed as a dependency. The library returns analysis results without changing or writing images.
 
+Multi-frame files use the first frame. Pillow image objects use their currently selected frame.
+
 ## Install
 
 Install a released version from PyPI in your virtual environment:

@@ -64,14 +64,54 @@ class FeatureTests(unittest.TestCase):
             self.assertEqual(get_image_size(stream.getvalue()), (20, 50))
         self.assertIsNone(opened.fp)
 
-    def test_rejects_corrupt_multiframe_and_invalid_type(self):
+    def test_multiframe_path_and_bytes_use_first_frame(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for format_name, suffix in (('GIF', '.gif'), ('PNG', '.png'), ('WEBP', '.webp')):
+                with self.subTest(format=format_name):
+                    stream = BytesIO()
+                    with Image.new('RGB', (24, 60), 'black') as first, Image.new('RGB', (24, 60), 'white') as second:
+                        first.save(stream, format=format_name, save_all=True, append_images=[second])
+                    data = stream.getvalue()
+                    with Image.open(BytesIO(data)) as decoded:
+                        self.assertEqual(decoded.n_frames, 2)
+                        expected = extract_features(decoded)
+                        decoded.seek(1)
+                        self.assertNotEqual(expected, extract_features(decoded))
+                    path = Path(directory) / ('two-frame' + suffix)
+                    path.write_bytes(data)
+                    for source in (str(path), path, data):
+                        self.assertEqual(extract_features(source), expected)
+
+    def test_caller_multiframe_image_uses_current_frame_and_stays_open(self):
+        stream = BytesIO()
+        with Image.new('RGB', (24, 60), 'black') as first, Image.new('RGB', (24, 60), 'white') as second:
+            first.save(stream, format='GIF', save_all=True, append_images=[second])
+        image = Image.open(BytesIO(stream.getvalue()))
+        image.seek(1)
+        with image.copy() as current:
+            expected = extract_features(current)
+        before = image.tobytes()
+        self.assertEqual(get_image_size(image), (24, 60))
+        self.assertEqual(image.tell(), 1)
+        self.assertEqual(extract_features(image), expected)
+        self.assertEqual(image.tell(), 1)
+        self.assertEqual(image.tobytes(), before)
+        image.seek(0)
+        self.assertEqual(image.tell(), 0)
+        image.close()
+
+    def test_multiframe_header_inspection_does_not_load_pixels(self):
+        stream = BytesIO()
+        with Image.new('RGB', (24, 60), 'black') as first, Image.new('RGB', (24, 60), 'white') as second:
+            first.save(stream, format='GIF', save_all=True, append_images=[second])
+        opened = Image.open(BytesIO(stream.getvalue()))
+        with patch('comic_spread_matching.features.Image.open', return_value=opened), patch.object(opened, 'load', side_effect=AssertionError('pixel decode')):
+            self.assertEqual(get_image_size(stream.getvalue()), (24, 60))
+        self.assertIsNone(opened.fp)
+
+    def test_rejects_corrupt_image_and_invalid_type(self):
         with self.assertRaises(Exception):
             extract_features(b'broken')
-        stream = BytesIO()
-        with Image.new('RGB', (4, 8), 'black') as first, Image.new('RGB', (4, 8), 'white') as second:
-            first.save(stream, format='GIF', save_all=True, append_images=[second])
-        with self.assertRaisesRegex(ValueError, 'single-frame'):
-            extract_features(stream.getvalue())
         with self.assertRaises(TypeError):
             extract_features(123)
 

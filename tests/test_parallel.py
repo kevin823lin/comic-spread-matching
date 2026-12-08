@@ -69,7 +69,13 @@ class ParallelTests(unittest.TestCase):
             image.save(stream, format='PNG')
             features = extract_features(image)
             image.close()
-            chapters = [[], [path], (str(path), stream.getvalue(), features, path), [features] * 5]
+            animated = BytesIO()
+            with Image.new('RGB', (20, 50), 'black') as first, Image.new('RGB', (20, 50), 'white') as second:
+                first.save(animated, format='GIF', save_all=True, append_images=[second])
+            animated_path = Path(directory) / 'two-frame.gif'
+            animated_path.write_bytes(animated.getvalue())
+            chapters = [[], [path], (str(path), stream.getvalue(), features, path),
+                        [animated_path, animated.getvalue()], [features] * 5]
             for exhaustive in (False, True):
                 expected = analyze_chapters(chapters, direction='ltr', exhaustive=exhaustive)
                 actual = analyze_chapters(iter(chapters), direction='ltr', exhaustive=exhaustive, workers=2)
